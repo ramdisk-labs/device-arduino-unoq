@@ -1,0 +1,16 @@
+<manifest version="5.0" type="device" target-level="8">
+    <!-- USB audio module of the AOSP AIDL audio HAL (com.android.hardware.audio APEX).
+         The APEX VINTF leaves IModule/usb commented out; it is created from
+         usb_audio_policy_configuration.xml, see audio/audio_policy_configuration.xml. -->
+    <hal format="aidl">
+        <name>android.hardware.audio.core</name>
+        <version>3</version>
+        <fqname>IModule/usb</fqname>
+    </hal>
+    <!-- USB (UVC) webcam: AOSP external camera provider -->
+    <hal format="aidl">
+        <name>android.hardware.camera.provider</name>
+        <version>1</version>
+        <fqname>ICameraProvider/external/0</fqname>
+    </hal>
+</manifest>

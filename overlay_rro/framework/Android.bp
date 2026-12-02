@@ -1,0 +1,5 @@
+runtime_resource_overlay {
+    name: "UnoqFrameworkOverlay",
+    vendor: true,
+    sdk_version: "current",
+}

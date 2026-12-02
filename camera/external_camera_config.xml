@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USB (UVC) webcam config for the AOSP external camera provider.
+     Read from /vendor/etc/external_camera_config.xml. No built-in cameras on this board.
+     Low-load profile (2026-11-10): the HAL drops every size taller than the last
+     <Limit> row, so 640x480 is the largest size apps can open. All conversion is on the
+     CPU (4x A53, software rendering), and the webcam shares the hub with power. -->
+<ExternalCamera>
+    <Provider>
+        <!-- Camera ids start here. No internal cameras, so ids begin at 0. -->
+        <CameraIdOffset>0</CameraIdOffset>
+        <ignore>
+        </ignore>
+    </Provider>
+    <Device>
+        <!-- A 640x480 JPEG is well under 1 MiB -->
+        <MaxJpegBufferSize bytes="1048576"/>
+        <NumVideoBuffers count="3"/>
+        <NumStillBuffers count="2"/>
+        <FpsList>
+            <!-- rows must grow in size; fpsBound is the highest rate offered at or below the size -->
+            <Limit width="320" height="240" fpsBound="30.0"/>
+            <Limit width="640" height="480" fpsBound="30.0"/>
+        </FpsList>
+    </Device>
+</ExternalCamera>

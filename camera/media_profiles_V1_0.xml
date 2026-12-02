@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE MediaSettings SYSTEM "media_profiles_V1_0.dtd">
+<!-- Arduino UNO Q (2026-11-11). Only camera: USB UVC webcam "HD camera" 1903:8328, YUY2 only,
+     640x480 @30 fps and 320x240 @15 fps (external camera HAL, camera id 0).
+     Without this file MediaProfiles falls back to built-in caps (max 352x288), which leaves the
+     Camera1 (API1) video size list empty: "generated preview size list is empty", the client
+     fails to initialise and the Camera app shows "Can't connect to the camera".
+     Encoding is software (c2.android.*) on 4x A53, so keep bitrates low. -->
+<MediaSettings>
+    <CamcorderProfiles cameraId="0">
+        <!-- The Camera2 app only looks for 2160p/1080p/720p/480p/cif/qvga/qcif (never "vga"),
+             so the webcam's 640x480 mode is also published as "480p". Without it the app falls to
+             a size the webcam cannot do and MediaRecorder.start fails (-19). -->
+        <EncoderProfile quality="480p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2000000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="96000" sampleRate="16000" channels="1" />
+        </EncoderProfile>
+        <EncoderProfile quality="vga" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2000000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="96000" sampleRate="16000" channels="1" />
+        </EncoderProfile>
+        <EncoderProfile quality="qvga" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="700000" width="320" height="240" frameRate="15" />
+            <Audio codec="aac" bitRate="64000" sampleRate="16000" channels="1" />
+        </EncoderProfile>
+        <EncoderProfile quality="timelapse480p" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2000000" width="640" height="480" frameRate="30" />
+            <Audio codec="aac" bitRate="96000" sampleRate="16000" channels="1" />
+        </EncoderProfile>
+        <EncoderProfile quality="timelapsevga" fileFormat="mp4" duration="60">
+            <Video codec="h264" bitRate="2000000" width="640" height="480" frameRate="30" />
+            <!-- audio is not used for time lapse -->
+            <Audio codec="aac" bitRate="96000" sampleRate="16000" channels="1" />
+        </EncoderProfile>
+        <ImageEncoding quality="90" />
+        <ImageEncoding quality="80" />
+        <ImageEncoding quality="70" />
+        <ImageDecoding memCap="20000000" />
+    </CamcorderProfiles>
+
+    <EncoderOutputFileFormat name="3gp" />
+    <EncoderOutputFileFormat name="mp4" />
+
+    <VideoEncoderCap name="h264" enabled="true"
+        minBitRate="64000" maxBitRate="4000000"
+        minFrameWidth="176" maxFrameWidth="1280"
+        minFrameHeight="144" maxFrameHeight="720"
+        minFrameRate="15" maxFrameRate="30" />
+    <VideoEncoderCap name="h263" enabled="true"
+        minBitRate="64000" maxBitRate="1000000"
+        minFrameWidth="176" maxFrameWidth="704"
+        minFrameHeight="144" maxFrameHeight="576"
+        minFrameRate="15" maxFrameRate="30" />
+    <VideoEncoderCap name="m4v" enabled="true"
+        minBitRate="64000" maxBitRate="2000000"
+        minFrameWidth="176" maxFrameWidth="1280"
+        minFrameHeight="144" maxFrameHeight="720"
+        minFrameRate="15" maxFrameRate="30" />
+
+    <AudioEncoderCap name="aac" enabled="true"
+        minBitRate="758" maxBitRate="288000"
+        minSampleRate="8000" maxSampleRate="48000"
+        minChannels="1" maxChannels="2" />
+    <AudioEncoderCap name="amrwb" enabled="true"
+        minBitRate="6600" maxBitRate="23050"
+        minSampleRate="16000" maxSampleRate="16000"
+        minChannels="1" maxChannels="1" />
+    <AudioEncoderCap name="amrnb" enabled="true"
+        minBitRate="5525" maxBitRate="12200"
+        minSampleRate="8000" maxSampleRate="8000"
+        minChannels="1" maxChannels="1" />
+
+    <VideoDecoderCap name="wmv" enabled="false"/>
+    <AudioDecoderCap name="wma" enabled="false"/>
+</MediaSettings>
