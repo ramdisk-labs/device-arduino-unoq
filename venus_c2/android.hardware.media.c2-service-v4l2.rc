@@ -1,0 +1,8 @@
+# Venus V4L2 Codec2 HAL (AIDL IComponentStore/default).
+# group camera: ueventd.unoq.rc makes /dev/video* 0660 system:camera (shared with UVC webcams).
+service vendor.media.c2-v4l2 /vendor/bin/hw/android.hardware.media.c2-service-v4l2
+    class hal
+    user media
+    group mediadrm drmrpc camera
+    ioprio rt 4
+    task_profiles ProcessCapacityHigh

@@ -1,0 +1,11 @@
+# Extra syscalls for the V4L2 (Venus) Codec2 HAL, on top of
+# android.hardware.media.c2-default-seccomp_policy. Found on the UNO Q by tracing
+# force_sig_seccomp during 1080p H.264 decode; each one killed the HAL with SIGSYS.
+# libchrome WaitableEvent / base::MessageLoop (V4L2 device poll thread)
+eventfd2: 1
+# minigbm mapper + IGraphicBufferAllocator output pool (VideoFramePool thread)
+getppid: 1
+uname: 1
+sysinfo: 1
+setsockopt: 1
+recvfrom: 1

@@ -1,0 +1,13 @@
+# Venus (QCM2290 AR50_LITE) video codec.
+#
+# The kernel loads /vendor/firmware/qcom/venus-6.0/venus.mbn when venus-core probes.
+# Only that directory gets this type, so other /vendor/firmware users (tqftpserv,
+# rmtfs) keep their existing vendor_file access unchanged.
+type venus_firmware_file, vendor_file_type, file_type;
+
+allow kernel venus_firmware_file:dir search;
+allow kernel venus_firmware_file:file { getattr open read };
+allow kernel venus_firmware_file:system firmware_load;
+
+# The V4L2 Codec2 HAL runs in the stock mediacodec domain (file_contexts), which
+# already has video_device rw access in system/sepolicy/vendor/mediacodec.te.

@@ -1,0 +1,74 @@
+From: UNO Q bring-up
+Subject: [PATCH] v4l2_codec2: make the decoder work on Qualcomm Venus with the AIDL HAL
+
+- V4L2Decoder: Venus (stateful, spec-strict) rejects VIDIOC_G_FMT(CAPTURE) before the
+  stream header is parsed, so setupInitialOutput() fails; fall back to setting up the
+  output queue on the first resolution change instead of failing start().
+- V4L2Decoder: set the bitstream format with an explicit 0x0 size. ui::Size() is
+  (-1,-1); Venus clamps it to 1920x1920 and sizes input buffers (2.7 MB) larger than the
+  client's 2 MB dmabufs, so VIDIOC_QBUF failed with EFAULT.
+- VideoFramePool: accept IGBA (IGraphicBufferAllocator) output pools, which the AIDL
+  Codec2 HAL uses for surface output instead of BUFFERQUEUE; null-check pool data for
+  C2BasicGraphicBlockPool blocks instead of crashing.
+
+diff --git a/components/VideoFramePool.cpp b/components/VideoFramePool.cpp
+index 9927acf..e447672 100644
+--- a/components/VideoFramePool.cpp
++++ b/components/VideoFramePool.cpp
+@@ -36,7 +36,11 @@ std::optional<uint32_t> VideoFramePool::getBufferIdFromGraphicBlock(C2BlockPool&
+     switch (blockPool.getAllocatorId()) {
+     case V4L2AllocatorId::SECURE_GRAPHIC:
+         FALLTHROUGH;
+-    case C2PlatformAllocatorStore::BUFFERQUEUE: {
++    case C2PlatformAllocatorStore::BUFFERQUEUE:
++        FALLTHROUGH;
++    // With the AIDL Codec2 HAL the surface output pool is backed by IGraphicBufferAllocator
++    // (C2IgbaBlockPool) instead of the HIDL BufferQueue pool; its blocks are gralloc buffers too.
++    case C2PlatformAllocatorStore::IGBA: {
+         auto dmabufId = android::getDmabufId(block.handle()->data[0]);
+         if (!dmabufId) {
+             return std::nullopt;
+@@ -48,7 +52,9 @@ std::optional<uint32_t> VideoFramePool::getBufferIdFromGraphicBlock(C2BlockPool&
+     case V4L2AllocatorId::SECURE_LINEAR: {
+         std::shared_ptr<_C2BlockPoolData> blockPoolData =
+                 _C2BlockFactory::GetGraphicBlockPoolData(block);
+-        if (blockPoolData->getType() != _C2BlockPoolData::TYPE_BUFFERPOOL) {
++        // Blocks from C2BasicGraphicBlockPool (no surface, client pool id BASIC_GRAPHIC) carry no
++        // pool data: fail cleanly instead of dereferencing null.
++        if (!blockPoolData || blockPoolData->getType() != _C2BlockPoolData::TYPE_BUFFERPOOL) {
+             ALOGE("Obtained C2GraphicBlock is not bufferpool-backed.");
+             return std::nullopt;
+         }
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 182c196..36629c1 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -170,8 +170,14 @@ bool V4L2Decoder::start(const VideoCodec& codec, const size_t inputBufferSize,
+         return false;
+     }
+     if (!setupInitialOutput()) {
+-        ALOGE("Unable to setup initial output");
+-        return false;
++        // Stateful drivers that follow the V4L2 decoder spec strictly (e.g. Qualcomm Venus)
++        // reject VIDIOC_G_FMT on the CAPTURE queue until the stream header has been parsed
++        // (V4L2_EVENT_SOURCE_CHANGE). Fall back to the classic flow: no initial EOS buffer,
++        // and the output queue is set up on the first resolution change instead.
++        ALOGW("Unable to setup initial output; deferring output setup to the first DRC");
++        if (mOutputQueue->isStreaming()) mOutputQueue->streamoff();
++        mOutputQueue->deallocateBuffers();
++        mInitialEosBuffer = nullptr;
+     }
+ 
+     if (!mDevice->startPolling(mTaskRunner,
+@@ -199,7 +205,10 @@ bool V4L2Decoder::setupInputFormat(const uint32_t inputPixelFormat, const size_t
+     }
+ 
+     // Setup the input format.
+-    auto format = mInputQueue->setFormat(inputPixelFormat, ui::Size(), inputBufferSize, 0);
++    // Pass an explicit 0x0 coded size: ui::Size() is (-1, -1), which drivers such as Venus clamp
++    // to their maximum and then size the bitstream buffers for that, overflowing the client's
++    // dmabufs (allocated for inputBufferSize).
++    auto format = mInputQueue->setFormat(inputPixelFormat, ui::Size(0, 0), inputBufferSize, 0);
+     if (!format) {
+         ALOGE("Failed to call IOCTL to set input format.");
+         return false;
