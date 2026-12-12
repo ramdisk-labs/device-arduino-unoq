@@ -270,7 +270,7 @@ PRODUCT_VENDOR_PROPERTIES += \
     media.c2.hal.selection=aidl
 
 # ---- Venus hardware video codec: AIDL V4L2 Codec2 HAL (venus_c2/) + its codec list.
-# Needs patches/external/v4l2_codec2 (run patches/apply-patches.sh after repo sync).
+# Needs patches/external/v4l2_codec2 0001 (decoder) + 0002 (encoder): run patches/apply-patches.sh after repo sync.
 # Venus modules: init.unoq.rc (insmod), DT child nodes: unoq.dtb video-decoder/encoder.
 PRODUCT_SOONG_NAMESPACES += \
     external/v4l2_codec2
@@ -279,6 +279,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/venus_c2/media_codecs_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_c2.xml \
     $(LOCAL_PATH)/venus_c2/android.hardware.media.c2-extended-seccomp_policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/android.hardware.media.c2-extended-seccomp_policy
+# Encoder (patch 0002): Venus (AR50_LITE) refuses STREAMON above its load limit, so cap the rate
+# the HAL budgets for at 1080p30 (screenrecord asks for the 60 Hz display rate). Input surfaces:
+# AIDL-only Codec2 needs one selected explicitly, else CCodec::createInputSurface crashes
+# (-1 = framework AidlGraphicBufferSource; tested at 1080p with screenrecord, as is 1 = HAL side).
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.v4l2_codec2.encoder.max_mbps=244800 \
+    debug.stagefright.c2inputsurface=-1
 
 # ---- Camera: USB (UVC) webcams only (kernel uvcvideo built in; MIPI CAMSS not enabled) ----
 # AOSP external camera provider, ICameraProvider/external/0 in manifest.xml.
