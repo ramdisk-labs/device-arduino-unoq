@@ -71,6 +71,8 @@ on post-fs-data
     mkdir /data/vendor/readonly/firmware 0771 root system
     mkdir /data/vendor/readonly/firmware/image 0771 root system
     exec - root -- /vendor/bin/qrtr-cfg 1
+    # Waits for wlan0 in the background, so start it before the modem brings wlan0 up.
+    start vendor.wifi_set_mac
     start vendor.tqftpserv
     start vendor.rmtfs
 
@@ -124,6 +126,16 @@ service vendor.bt_set_bdaddr /vendor/bin/bt_set_bdaddr
     disabled
     user root
     group bluetooth net_admin
+    capabilities NET_ADMIN
+    seclabel u:r:su:s0
+    oneshot
+
+# Fixed Wi-Fi MAC address from the board serial (see utils/wifi_set_mac).
+# userdebug only (su domain), like vendor.bt_set_bdaddr. Needs its own domain for user builds.
+service vendor.wifi_set_mac /vendor/bin/wifi_set_mac
+    disabled
+    user root
+    group net_admin
     capabilities NET_ADMIN
     seclabel u:r:su:s0
     oneshot

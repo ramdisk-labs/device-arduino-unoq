@@ -1,0 +1,8 @@
+// Gives wlan0 a fixed MAC address at boot.
+cc_binary {
+    name: "wifi_set_mac",
+    vendor: true,
+    srcs: ["wifi_set_mac.c"],
+    shared_libs: ["libcutils", "liblog"],
+    cflags: ["-Wall", "-Werror"],
+}
