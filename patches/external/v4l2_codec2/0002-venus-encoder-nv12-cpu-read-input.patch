@@ -1,0 +1,126 @@
+From: unoq <unoq@localhost>
+Subject: [PATCH] v4l2_codec2: Venus hardware encoder (single-plane NV12, CPU-readable input surfaces)
+
+- EncodeInterface: input surface usage adds C2MemoryUsage::CPU_READ so the FormatConverter can
+  map RGBA/YUV surface buffers and convert them to the NV12 the device takes.
+- V4L2Encoder single-planar input: declare the real dmabuf size as plane length (Venus padded
+  NV12 sizeimage is the minimum plane length; the packed size was rejected with EINVAL).
+- V4L2Encoder: coded height for single-planar input comes from the format height, not from
+  sizeimage incl. padding (wrong chroma offset -> green band in converted frames).
+- V4L2Encoder: only grow the CAPTURE buffer size after S_FMT(OUTPUT) (shrinking -> QBUF EFAULT).
+- V4L2Encoder: optional ro.vendor.v4l2_codec2.encoder.max_mbps caps the frame rate given to the
+  driver (screenrecord asks 1080p60, Venus refuses STREAMON above its load limit).
+
+Single-plane NV12 is chosen by the existing NV12M -> NV12 fallback (Venus rejects NM12).
+---
+diff --git a/components/EncodeInterface.cpp b/components/EncodeInterface.cpp
+index 12152e6..2a90830 100644
+--- a/components/EncodeInterface.cpp
++++ b/components/EncodeInterface.cpp
+@@ -314,9 +314,14 @@ void EncodeInterface::Initialize(const C2String& name, const SupportedCapabiliti
+                     .withConstValue(new C2StreamBufferTypeSetting::input(0u, C2BufferData::GRAPHIC))
+                     .build());
+ 
++    // Input surfaces allocate their buffers with this usage. Also request CPU read access: when
++    // the device does not take the input format directly (e.g. RGBA from screenrecord/GPU, or
++    // Venus which only accepts single-plane NV12), the FormatConverter has to map the buffer to
++    // read its layout and convert it, which fails for buffers allocated without CPU usage.
+     addParameter(DefineParam(mInputMemoryUsage, C2_PARAMKEY_INPUT_STREAM_USAGE)
+                          .withConstValue(new C2StreamUsageTuning::input(
+-                                 0u, static_cast<uint64_t>(BufferUsage::VIDEO_ENCODER)))
++                                 0u, C2MemoryUsage::CPU_READ |
++                                            static_cast<uint64_t>(BufferUsage::VIDEO_ENCODER)))
+                          .build());
+ 
+     addParameter(
+diff --git a/v4l2/V4L2Encoder.cpp b/v4l2/V4L2Encoder.cpp
+index 730827c..c6966f1 100644
+--- a/v4l2/V4L2Encoder.cpp
++++ b/v4l2/V4L2Encoder.cpp
+@@ -8,9 +8,12 @@
+ #include <v4l2_codec2/v4l2/V4L2Encoder.h>
+ 
+ #include <stdint.h>
++#include <unistd.h>
++#include <algorithm>
+ #include <optional>
+ #include <vector>
+ 
++#include <cutils/properties.h>
+ #include <base/bind.h>
+ #include <base/files/scoped_file.h>
+ #include <base/memory/ptr_util.h>
+@@ -184,6 +187,22 @@ bool V4L2Encoder::setFramerate(uint32_t framerate) {
+         return false;
+     }
+ 
++    // Some encoders reject a session whose macroblock rate exceeds what the hardware sustains
++    // (Venus refuses VIDIOC_STREAMON with EINVAL), e.g. screenrecord at 1080p asks for the
++    // display rate (60 fps). The H.264 level does not capture that limit, so the device can set
++    // it: ro.vendor.v4l2_codec2.encoder.max_mbps (macroblocks per second, 0 = no limit).
++    // Frames still arrive at their own pace; only the rate the device budgets for is capped.
++    const int32_t maxMbps = property_get_int32("ro.vendor.v4l2_codec2.encoder.max_mbps", 0);
++    const uint32_t frameMbs =
++            ((mVisibleSize.width + 15) / 16) * static_cast<uint32_t>((mVisibleSize.height + 15) / 16);
++    if (maxMbps > 0 && frameMbs > 0 &&
++        static_cast<uint64_t>(framerate) * frameMbs > static_cast<uint64_t>(maxMbps)) {
++        const uint32_t clamped = std::max<uint32_t>(1u, static_cast<uint32_t>(maxMbps) / frameMbs);
++        ALOGW("Framerate %u at %dx%d exceeds the encoder limit of %d MB/s, using %u", framerate,
++              mVisibleSize.width, mVisibleSize.height, maxMbps, clamped);
++        framerate = clamped;
++    }
++
+     struct v4l2_streamparm parms;
+     memset(&parms, 0, sizeof(v4l2_streamparm));
+     parms.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
+@@ -506,6 +525,19 @@ bool V4L2Encoder::configureInputFormat(VideoPixelFormat inputFormat, uint32_t st
+     // Calculate the input coded size from the format.
+     // TODO(dstaessens): How is this different from mInputLayout->coded_size()?
+     mInputCodedSize = V4L2Device::allocatedSizeFromV4L2Format(*format);
++    // For a single-planar format that height is derived from sizeimage, which includes any
++    // trailing padding the driver adds (Venus NV12: +12 KiB), so it overshoots (1920x1080 ->
++    // 1120 rows). Converted input buffers allocated at that height put the chroma plane at
++    // bytesperline * 1120 while the device reads it at bytesperline * 1088: green band at the
++    // top of every frame. Use the height the driver reports in the format instead.
++    if (!mInputLayout->mMultiPlanar) {
++        const int formatHeight = static_cast<int>(format->fmt.pix_mp.height);
++        if (formatHeight >= mVisibleSize.height && formatHeight < mInputCodedSize.height) {
++            ALOGV("Input coded height %d -> %d (format height)", mInputCodedSize.height,
++                  formatHeight);
++            mInputCodedSize.height = formatHeight;
++        }
++    }
+ 
+     // Configuring the input format might cause the output buffer size to change.
+     auto outputFormat = mOutputQueue->getFormat();
+@@ -514,7 +546,10 @@ bool V4L2Encoder::configureInputFormat(VideoPixelFormat inputFormat, uint32_t st
+         return false;
+     }
+     uint32_t AdjustedOutputBufferSize = outputFormat.first->fmt.pix_mp.plane_fmt[0].sizeimage;
+-    if (mOutputBufferSize != AdjustedOutputBufferSize) {
++    // Only grow: Venus reports a smaller computed sizeimage here than the size it accepted in
++    // configureOutputFormat() and later uses as the minimum CAPTURE plane length, so shrinking
++    // makes every bitstream dmabuf too small (VIDIOC_QBUF fails with EFAULT).
++    if (mOutputBufferSize < AdjustedOutputBufferSize) {
+         mOutputBufferSize = AdjustedOutputBufferSize;
+         ALOGV("Output buffer size adjusted to: %u", mOutputBufferSize);
+     }
+@@ -796,7 +831,17 @@ bool V4L2Encoder::enqueueInputBuffer(std::unique_ptr<InputFrame> frame) {
+         buffer->setPlaneDataOffset(0, planes[0].mOffset);
+         bytesUsed += planes[0].mOffset;
+         // Workaround: filling length should not be needed. This is a bug of videobuf2 library.
+-        buffer->setPlaneSize(0, bytesUsed);
++        // Declare the real dmabuf size as the plane length when it is larger than the packed
++        // frame: drivers such as Venus require their padded sizeimage (NV12 with aligned
++        // scanlines + trailing padding, which minigbm's msm backend allocates) as the minimum
++        // plane length and reject the packed size with EINVAL.
++        size_t planeLength = bytesUsed;
++        off_t dmabufSize = lseek(fds[0], 0, SEEK_END);
++        lseek(fds[0], 0, SEEK_SET);
++        if (dmabufSize > 0 && static_cast<size_t>(dmabufSize) > planeLength) {
++            planeLength = static_cast<size_t>(dmabufSize);
++        }
++        buffer->setPlaneSize(0, planeLength);
+         buffer->setPlaneBytesUsed(0, bytesUsed);
+         // We only have one memory plane so we shall submit only one FD. The others are duplicates
+         // of the first one anyway.
