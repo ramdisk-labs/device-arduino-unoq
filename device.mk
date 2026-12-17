@@ -256,6 +256,18 @@ PRODUCT_VENDOR_PROPERTIES += \
     bluetooth.profile.a2dp.source.enabled=true \
     bluetooth.profile.avrcp.target.enabled=true \
     bluetooth.profile.hfp.ag.enabled=true
+# Phones only send audio, like the profiles above, so they found nothing to connect to and
+# dropped the link after ~2 s. Sink + AVRCP controller let a phone play through this board.
+# Source and sink together is a supported mode (AOSP car builds use it).
+# class_of_device: audio/video, loudspeaker, so phones list the board as an audio device.
+# Service bits 52 = 0x34: audio + rendering + object transfer (OPP file sharing).
+PRODUCT_VENDOR_PROPERTIES += \
+    bluetooth.profile.a2dp.sink.enabled=true \
+    bluetooth.profile.avrcp.controller.enabled=true \
+    bluetooth.device.class_of_device=52,4,20
+# OPP: send and receive files over Bluetooth (Share > Bluetooth).
+PRODUCT_VENDOR_PROPERTIES += \
+    bluetooth.profile.opp.enabled=true
 
 # ---- Audio features ----
 # USB host: UsbService only starts UsbHostManager (USB audio device routing) with this feature.
