@@ -1,0 +1,49 @@
+# Qualcomm modem/WLAN userspace (UNO Q / QRB2210), adapted from Arduino's imola policy.
+# The modem (remoteproc0, 6080000) hosts the WCN3950 WLAN firmware; it needs:
+#   rmtfs     - serves the modem's EFS partitions (modemst1/2, fsg, fsc) and starts it
+#   tqftpserv - serves firmware files (wlanmdsp.mbn) to the modem over QRTR
+#   qrtr-cfg  - sets the local QRTR node address
+
+type rmtfs, domain;
+type rmtfs_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(rmtfs)
+
+type tqftpserv, domain;
+type tqftpserv_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(tqftpserv)
+
+type qrtr, domain;
+type qrtr_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(qrtr)
+
+type sysfs_remoteproc, fs_type, sysfs_type;
+type sysfs_rmtfs, fs_type, sysfs_type;
+type rmtfs_device, dev_type;
+type modem_block_device, dev_type;
+type tqftpserv_vendor_data_file, file_type, data_file_type;
+
+allow rmtfs kmsg_device:chr_file rw_file_perms;
+allow rmtfs block_device:dir search;
+allow rmtfs modem_block_device:blk_file rw_file_perms;
+allow rmtfs rmtfs_device:chr_file rw_file_perms;
+allow rmtfs self:capability net_admin;
+allow rmtfs self:qipcrtr_socket { bind create getattr read setopt write };
+allow rmtfs sysfs_remoteproc:dir r_dir_perms;
+allow rmtfs sysfs_remoteproc:file rw_file_perms;
+allow rmtfs sysfs_rmtfs:dir search;
+allow rmtfs sysfs_rmtfs:file r_file_perms;
+allow rmtfs vendor_file:dir r_dir_perms;
+allow rmtfs vendor_file:file r_file_perms;
+
+allow tqftpserv kmsg_device:chr_file rw_file_perms;
+allow tqftpserv self:qipcrtr_socket { connect create getattr read setopt write };
+allow tqftpserv sysfs_remoteproc:dir r_dir_perms;
+allow tqftpserv sysfs_remoteproc:file r_file_perms;
+allow tqftpserv vendor_file:dir r_dir_perms;
+allow tqftpserv vendor_file:file r_file_perms;
+allow tqftpserv tqftpserv_vendor_data_file:dir create_dir_perms;
+allow tqftpserv tqftpserv_vendor_data_file:file create_file_perms;
+
+allow qrtr self:capability { net_admin sys_admin };
+allow qrtr self:qipcrtr_socket create_socket_perms_no_ioctl;
+allow qrtr self:netlink_route_socket { create nlmsg_write read write };

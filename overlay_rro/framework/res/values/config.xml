@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The device has no hardware navigation keys: without this SystemUI creates no nav bar. -->
+    <bool name="config_showNavigationBar">true</bool>
+    <!-- Landscape-only panel: keep the nav bar on the bottom edge, centered. -->
+    <bool name="config_navBarCanMove">false</bool>
+    <!-- Audio: no "safe headset volume" cap/warning on USB/wired/BT outputs (speakers). -->
+    <bool name="config_safe_media_volume_enabled">false</bool>
+    <!-- Gesture navigation by default (0 = 3-button, 2 = gestural). -->
+    <integer name="config_navBarInteractionMode">2</integer>
+</resources>

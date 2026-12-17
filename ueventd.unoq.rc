@@ -1,0 +1,3 @@
+# USB webcams (uvcvideo): the external camera HAL runs as cameraserver, group camera.
+/dev/video*               0660   system     camera
+/dev/media*               0660   system     camera

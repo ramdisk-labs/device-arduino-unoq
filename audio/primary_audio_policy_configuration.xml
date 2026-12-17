@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Arduino UNO Q primary module (copy of frameworks/av/services/audiopolicy/config, 2026-11-12).
+     The board has NO built-in microphone. The generic file declares an attached "Built-In Mic",
+     and for AUDIO_SOURCE_CAMCORDER the policy engine prefers BUILTIN_MIC over USB_DEVICE, so video
+     recording opened the non-existent mic (read -22/-38), the audio track got 0 samples and
+     MediaRecorder.stop failed (-1007): clips stayed .pending and never reached Gallery.
+     Without it, input falls through to the USB webcam microphone (usb module). -->
+<module name="primary" halVersion="2.0">
+    <attachedDevices>
+        <item>Speaker</item>
+    </attachedDevices>
+    <defaultOutputDevice>Speaker</defaultOutputDevice>
+    <mixPorts>
+        <mixPort name="primary output" role="source" flags="AUDIO_OUTPUT_FLAG_PRIMARY">
+            <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
+                     samplingRates="44100" channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
+        </mixPort>
+   </mixPorts>
+   <devicePorts>
+        <devicePort tagName="Speaker" type="AUDIO_DEVICE_OUT_SPEAKER" role="sink">
+        </devicePort>
+    </devicePorts>
+    <routes>
+        <route type="mix" sink="Speaker"
+               sources="primary output"/>
+    </routes>
+</module>

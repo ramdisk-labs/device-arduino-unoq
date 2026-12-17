@@ -1,0 +1,1 @@
+console=ttyMSM0,115200n8 earlycon loglevel=5 qcom_geni_serial.con_enabled=1 firmware_class.path=/vendor/firmware/ init=/init printk.devkmsg=on deferred_probe_timeout=30 efi=noruntime clk_ignore_unused pd_ignore_unused regulator_ignore_unused bootconfig panic=10

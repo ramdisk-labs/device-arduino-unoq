@@ -1,0 +1,5 @@
+// Qualcomm userspace for the QRB2210 modem/WLAN path (from Arduino's imola tree,
+// same sources as device/linaro/dragonboard/shared/utils). Own namespace so these
+// names never clash with another device's copy.
+soong_namespace {
+}

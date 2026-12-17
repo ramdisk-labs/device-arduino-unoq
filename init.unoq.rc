@@ -1,0 +1,137 @@
+# Arduino UNO Q board init (bring-up)
+import /vendor/etc/init/hw/init.unoq.usb.rc
+
+on init
+    # display/GPU DRM driver (needs /vendor/firmware)
+    insmod /vendor_dlkm/lib/modules/msm.ko
+    # Bluetooth address BEFORE Wi-Fi: hci0 (hci_uart/btqca from the initrd) often comes
+    # up without a valid address; setting one makes the kernel reload the BT firmware,
+    # and that reload times out once the shared WCN3988 is running Wi-Fi. So set it while
+    # Wi-Fi is still off. Blocks init for ~3 s (max ~30 s if hci0 misbehaves).
+    exec_start vendor.bt_set_bdaddr
+    # Modem/ADSP remoteproc + WCN3950 Wi-Fi. The initrd ships these but leaves them out
+    # of modules.load (Arduino loads them late, from vendor); all their deps are loaded
+    # by the initrd. The modem is started by rmtfs (-r) below, the ADSP boots itself.
+    insmod /vendor_dlkm/lib/modules/qcom_q6v5_pas.ko
+    insmod /vendor_dlkm/lib/modules/ath10k_core.ko
+    insmod /vendor_dlkm/lib/modules/ath10k_snoc.ko
+    # 4x Cortex-A53
+    write /dev/cpuset/foreground/cpus 0-3
+    write /dev/cpuset/background/cpus 0-3
+    write /dev/cpuset/system-background/cpus 0-3
+    write /dev/cpuset/top-app/cpus 0-3
+
+on early-boot
+    # Always-on board: without this Android suspends once booted, which looks like a
+    # silent freeze (console and display die, no panic) and nothing can wake it.
+    write /sys/power/wake_lock unoq_always_on
+
+on fs
+    mount_all /vendor/etc/fstab.${ro.hardware} --early
+
+on late-fs
+    mount_all /vendor/etc/fstab.${ro.hardware} --late
+
+on property:sys.boot_completed=1
+    # keep kernel info messages off the 115200 UART console after boot
+    write /proc/sys/kernel/printk "4 4 1 7"
+
+# USB role. dwc3 starts as a device and nothing on this board switches it, so a hub's
+# mouse/storage need host mode. For ADB on a direct cable, from a root serial shell:
+#   setprop persist.vendor.usb.dwc3_mode device     (back to host: ... host)
+on boot
+    setprop vendor.usb.dwc3_mode ${persist.vendor.usb.dwc3_mode:-host}
+    # Thermal sensors (see device.mk): late load only, first stage panics.
+    insmod /vendor_dlkm/lib/modules/qcom_tsens.ko
+    # Bluetooth (WCN3988 over UART). Loaded after vendor.bt_set_bdaddr has given up, so
+    # the chip keeps its NVM address (setup tested live 11-11). 1 Mbaud: 3 Mbaud RX drops
+    # bytes. Never rmmod hci_uart at runtime: it hangs and the board resets.
+    insmod /vendor_dlkm/lib/modules/hci_uart.ko unoq_oper_speed=1000000
+    # USB webcam: let uvcvideo drop corrupted frames (default nodrop=1 hands them to the camera
+    # HAL, which then fails whole capture requests -> photo error + buffer leak). Tested live 11-12.
+    write /sys/module/uvcvideo/parameters/nodrop 0
+
+on property:vendor.usb.dwc3_mode=host
+    write /sys/kernel/debug/usb/4e00000.usb/mode host
+
+on property:vendor.usb.dwc3_mode=device
+    write /sys/kernel/debug/usb/4e00000.usb/mode device
+
+on property:persist.vendor.usb.dwc3_mode=*
+    setprop vendor.usb.dwc3_mode ${persist.vendor.usb.dwc3_mode}
+
+# ---- Wi-Fi (WCN3950 via ath10k_snoc; WLAN firmware runs on the modem) ----
+# Chain: rmtfs (modem EFS + starts modem) -> tqftpserv (serves wlanmdsp.mbn) ->
+# modem's WLAN service up -> ath10k creates wlan0 -> Wi-Fi HAL + wpa_supplicant.
+on post-fs-data
+    mkdir /data/vendor 0771 root system
+    mkdir /data/vendor/tmp 0771 root system
+    mkdir /data/vendor/readwrite 0771 root system
+    mkdir /data/vendor/readonly 0771 root system
+    mkdir /data/vendor/readonly/firmware 0771 root system
+    mkdir /data/vendor/readonly/firmware/image 0771 root system
+    exec - root -- /vendor/bin/qrtr-cfg 1
+    start vendor.tqftpserv
+    start vendor.rmtfs
+
+on zygote-start
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+    mkdir /data/vendor/wifi/hostapd 0770 wifi wifi
+    mkdir /data/vendor/wifi/hostapd/sockets 0770 wifi wifi
+
+on shutdown
+    stop vendor.rmtfs
+
+service vendor.tqftpserv /vendor/bin/tqftpserv
+    class core
+    user root
+    group system
+    stdio_to_kmsg
+    disabled
+
+# -o partitions dir, -P use partitions, -r control the modem remoteproc, -s sync
+service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s
+    class core
+    user root
+    group system
+    stdio_to_kmsg
+    disabled
+
+service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
+                       -O/data/vendor/wifi/wpa/sockets \
+                       -Dnl80211 -g@android:wpa_wlan0
+    interface aidl android.hardware.wifi.supplicant.ISupplicant/default
+    socket wpa_wlan0 dgram 660 wifi wifi
+    group wifi net_raw net_admin
+    user root
+    disabled
+    oneshot
+
+# Bring-up diagnostics: framework crash/watchdog lines -> kernel log -> serial console.
+# See crash2kmsg.sh. userdebug only (su domain). Remove for a production image.
+service vendor.crash2kmsg /vendor/bin/crash2kmsg.sh
+    class late_start
+    user root
+    group log
+    seclabel u:r:su:s0
+
+# Fixed Bluetooth public address from the board serial (see utils/bt_set_bdaddr).
+# Run once from `on init` (exec_start above), before the Wi-Fi modules load.
+# userdebug only (su domain), like vendor.crash2kmsg. Needs its own domain for user builds.
+service vendor.bt_set_bdaddr /vendor/bin/bt_set_bdaddr
+    disabled
+    user root
+    group bluetooth net_admin
+    capabilities NET_ADMIN
+    seclabel u:r:su:s0
+    oneshot
+
+# UI keeper: sw600 density for the connected display + launcher restart after boot
+# and display changes (software-rendered first frame misses WM's 1 s sync timeout).
+service vendor.unoq_ui /vendor/bin/unoq_ui.sh
+    class late_start
+    user root
+    group root system shell input graphics
+    seclabel u:r:su:s0

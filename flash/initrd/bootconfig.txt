@@ -1,0 +1,5 @@
+androidboot.hardware=unoq
+androidboot.boot_devices=soc@0/4744000.mmc
+androidboot.verifiedbootstate=orange
+androidboot.selinux=permissive
+androidboot.load_modules_parallel = "true"

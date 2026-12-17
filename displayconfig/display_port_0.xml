@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UNO Q DP-1 output. Picks UI density from the resolution chosen by the composer
+     (the EDID preferred mode); values in between are interpolated by diagonal.
+     Screen-size EDID data is ignored on purpose: small panels report it unreliably.
+     Brightness entries are required by the schema; the output has no backlight control. -->
+<displayConfiguration>
+    <name>UNO Q DP-1</name>
+    <!-- density = shortest side * 160 / 600 (same rule as unoq_ui.sh), so the system density
+         is right from the first frame for any panel and no persisted `wm density` override is
+         needed (a stale override once started the launcher on a phone grid and broke the dock). -->
+    <densityMapping>
+        <density><height>480</height><width>800</width><density>128</density></density>
+        <density><height>600</height><width>1024</width><density>160</density></density>
+        <density><height>720</height><width>1280</width><density>192</density></density>
+        <density><height>768</height><width>1366</width><density>204</density></density>
+        <density><height>1080</height><width>1920</width><density>288</density></density>
+        <density><height>1440</height><width>2560</width><density>384</density></density>
+        <density><height>2160</height><width>3840</width><density>576</density></density>
+    </densityMapping>
+    <screenBrightnessMap>
+        <point><value>0.0</value><nits>2.0</nits></point>
+        <point><value>1.0</value><nits>500.0</nits></point>
+    </screenBrightnessMap>
+    <screenBrightnessDefault>0.5</screenBrightnessDefault>
+    <!-- Panels here run at e.g. 65.68 Hz: the stock 60 Hz default would halve the UI
+         render rate (32.84 Hz). Allow the panel's full rate. -->
+    <refreshRate>
+        <defaultRefreshRate>240</defaultRefreshRate>
+    </refreshRate>
+</displayConfiguration>

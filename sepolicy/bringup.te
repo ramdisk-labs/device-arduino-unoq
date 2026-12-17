@@ -1,0 +1,3 @@
+# Bring-up only (userdebug): don't let SELinux block the graphics HALs.
+permissive hal_graphics_allocator_default;
+permissive hal_graphics_composer_default;

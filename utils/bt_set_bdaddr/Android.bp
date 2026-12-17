@@ -1,0 +1,8 @@
+// Gives the WCN3988 Bluetooth controller a fixed public address at boot.
+cc_binary {
+    name: "bt_set_bdaddr",
+    vendor: true,
+    srcs: ["bt_set_bdaddr.c"],
+    shared_libs: ["libcutils", "liblog"],
+    cflags: ["-Wall", "-Werror"],
+}
