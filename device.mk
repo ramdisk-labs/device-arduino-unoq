@@ -222,6 +222,10 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/wifi/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.interface=wlan0
+# No MAC address in the board: ath10k picks a random one each boot. wifi_set_mac
+# (utils/wifi_set_mac, init.unoq.rc) sets a fixed 02:xx.. made from ro.serialno.
+PRODUCT_PACKAGES += \
+    wifi_set_mac
 
 # ---- Time ----
 # Default timezone IST. The PMIC RTC is read-only to Linux (no allow-set-time in DT),
