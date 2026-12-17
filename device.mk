@@ -50,7 +50,8 @@ PRODUCT_COPY_FILES += \
     $(call find-copy-subdir-files,*,$(LOCAL_PATH)/proprietary/firmware/qcm2290,$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/qcm2290) \
     $(LOCAL_PATH)/proprietary/firmware/a702_sqe.fw:$(TARGET_COPY_OUT_VENDOR)/firmware/a702_sqe.fw \
     $(call find-copy-subdir-files,*,$(LOCAL_PATH)/proprietary/firmware/ath10k,$(TARGET_COPY_OUT_VENDOR)/firmware/ath10k) \
-    $(call find-copy-subdir-files,*,$(LOCAL_PATH)/proprietary/firmware/qca,$(TARGET_COPY_OUT_VENDOR)/firmware/qca)
+    $(call find-copy-subdir-files,*,$(LOCAL_PATH)/proprietary/firmware/qca,$(TARGET_COPY_OUT_VENDOR)/firmware/qca) \
+    $(LOCAL_PATH)/proprietary/firmware/qcom/venus-6.0/venus.mbn:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/venus-6.0/venus.mbn
 DEVICE_MANIFEST_FILE := device/qualcomm/unoq/manifest.xml
 
 # Security HALs (software, bring-up only: no TEE protection)
@@ -191,6 +192,7 @@ UNOQ_VENDOR_KERNEL_MODULES := \
     snd-soc-wcd-mbhc.ko q6adm.ko q6afe-clocks.ko q6afe-dai.ko q6afe.ko q6apm-dai.ko \
     q6apm-lpass-dais.ko q6asm-dai.ko q6asm.ko q6core.ko q6prm-clocks.ko q6prm.ko q6routing.ko \
     snd-q6apm.ko snd-q6dsp-common.ko snd-soc-qcom-common.ko snd-soc-qcom-sdw.ko snd-soc-sm8250.ko \
+    venus-core.ko venus-dec.ko venus-enc.ko \
     hci_uart.ko
 BOARD_VENDOR_KERNEL_MODULES += $(addprefix $(UNOQ_KERNEL_DIR)/,$(UNOQ_VENDOR_KERNEL_MODULES))
 
@@ -266,6 +268,17 @@ PRODUCT_COPY_FILES += \
 # registered as an empty stub -> zero codecs (no video record/playback). Tested live 11-12.
 PRODUCT_VENDOR_PROPERTIES += \
     media.c2.hal.selection=aidl
+
+# ---- Venus hardware video codec: AIDL V4L2 Codec2 HAL (venus_c2/) + its codec list.
+# Needs patches/external/v4l2_codec2 (run patches/apply-patches.sh after repo sync).
+# Venus modules: init.unoq.rc (insmod), DT child nodes: unoq.dtb video-decoder/encoder.
+PRODUCT_SOONG_NAMESPACES += \
+    external/v4l2_codec2
+PRODUCT_PACKAGES += \
+    android.hardware.media.c2-service-v4l2
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/venus_c2/media_codecs_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_c2.xml \
+    $(LOCAL_PATH)/venus_c2/android.hardware.media.c2-extended-seccomp_policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/android.hardware.media.c2-extended-seccomp_policy
 
 # ---- Camera: USB (UVC) webcams only (kernel uvcvideo built in; MIPI CAMSS not enabled) ----
 # AOSP external camera provider, ICameraProvider/external/0 in manifest.xml.

@@ -4,6 +4,12 @@ import /vendor/etc/init/hw/init.unoq.usb.rc
 on init
     # display/GPU DRM driver (needs /vendor/firmware)
     insmod /vendor_dlkm/lib/modules/msm.ko
+    # Venus video decoder/encoder (V4L2 M2M, used by the c2.v4l2.* Codec2 HAL).
+    # Listed in vendor_dlkm modules.load, but nothing in second stage reads that list.
+    # Loaded here (not first stage) because venus.mbn lives on /vendor/firmware.
+    insmod /vendor_dlkm/lib/modules/venus-core.ko
+    insmod /vendor_dlkm/lib/modules/venus-dec.ko
+    insmod /vendor_dlkm/lib/modules/venus-enc.ko
     # Bluetooth address BEFORE Wi-Fi: hci0 (hci_uart/btqca from the initrd) often comes
     # up without a valid address; setting one makes the kernel reload the BT firmware,
     # and that reload times out once the shared WCN3988 is running Wi-Fi. So set it while

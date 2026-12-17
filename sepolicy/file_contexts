@@ -20,3 +20,7 @@
 /data/vendor/tmp(/.*)?                                  u:object_r:tqftpserv_vendor_data_file:s0
 /data/vendor/readwrite(/.*)?                            u:object_r:tqftpserv_vendor_data_file:s0
 /data/vendor/readonly(/.*)?                             u:object_r:tqftpserv_vendor_data_file:s0
+
+# Venus video codec: firmware loaded by the kernel, V4L2 Codec2 HAL (runs in mediacodec)
+/vendor/firmware/qcom/venus-6\.0(/.*)?                  u:object_r:venus_firmware_file:s0
+/vendor/bin/hw/android\.hardware\.media\.c2-service-v4l2  u:object_r:mediacodec_exec:s0

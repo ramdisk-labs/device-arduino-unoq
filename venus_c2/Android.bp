@@ -1,0 +1,32 @@
+// AIDL Codec2 HAL for the Venus V4L2 video codec (Arduino UNO Q, QRB2210).
+// Wraps external/v4l2_codec2's V4L2ComponentStore; see service.cpp.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_binary {
+    name: "android.hardware.media.c2-service-v4l2",
+    defaults: [
+        "libcodec2-aidl-V2-defaults",
+        "libcodec2-impl-defaults",
+    ],
+    vendor: true,
+    relative_install_path: "hw",
+    compile_multilib: "first",
+
+    srcs: ["service.cpp"],
+
+    shared_libs: [
+        "//external/v4l2_codec2:libv4l2_codec2_v4l2",
+        "libavservices_minijail",
+        "libbinder_ndk",
+        "libcutils",
+        "liblog",
+        "libutils",
+    ],
+
+    init_rc: ["android.hardware.media.c2-service-v4l2.rc"],
+    vintf_fragments: ["android.hardware.media.c2-service-v4l2.xml"],
+    required: ["android.hardware.media.c2-default-seccomp_policy"],
+}
